@@ -1,24 +1,38 @@
+## Resubmission
+
+This is a resubmission (0.1.1) that fixes the check results of 0.1.0 on
+<https://cran.r-project.org/web/checks/check_results_ceres.html>:
+
+* ERROR on r-devel-linux-x86_64-fedora-clang (checking tests). Two tests of
+  ceres_nls() reported "c++ exception (unknown reason)" instead of the error
+  raised by the user's R function. An R error raised while the C++ solver was
+  on the stack was captured and re-raised after the solve had returned, by
+  resuming R's unwind token across the solver's frames; that is unreliable and
+  surfaced as an opaque C++ exception on clang. ceres_nls() now catches such an
+  error with tryCatch() and re-raises it with its original message once the
+  solve has returned, without crossing the solver's frames.
+
+* WARNING on several flavours (checking whether package can be installed): a
+  deprecated Eigen::BDCSVD constructor and a spurious -Warray-bounds in the
+  bundled Ceres sources, both with Eigen 5 (RcppEigen >= 0.4.9). The bundled
+  sources are now patched to use the non-deprecated BDCSVD form and an Eigen
+  assignment, so they install without significant warnings under both Eigen
+  3.4.0 and Eigen 5.
+
 ## Test environments
 
-* local Ubuntu 26.04, R 4.6.1, GCC 15.2.0, RcppEigen 0.3.4.0.2 (Eigen 3.4.0)
-* win-builder: 0 errors | 0 warnings | 1 note (new submission)
+* local Ubuntu, R 4.6.1, GCC 15.2.0, RcppEigen 0.4.9.9.5 (Eigen 5.0.1)
+* win-builder (devel and release)
 * GitHub Actions (macos-latest, windows-latest, ubuntu-latest): R CMD check
-  --as-cran, Status: OK
+  --as-cran
 
-The package also installs and its tests pass against the development version
-of RcppEigen (0.4.9.9-5, Eigen 5.0.1), with the same R CMD check results as
-below. The bundled Ceres sources are patched so that they compile without
-significant warnings with both Eigen 3.4.0 and Eigen 5.
+The bundled Ceres sources are patched so that they compile without significant
+warnings with both Eigen 3.4.0 and Eigen 5; the package installs and its tests
+pass against both.
 
 ## R CMD check results
 
-0 errors | 0 warnings | 3 notes
-
-* checking CRAN incoming feasibility ... NOTE
-
-  New submission
-
-  This is the first submission of 'ceres'.
+0 errors | 0 warnings | 2 notes
 
 * checking compilation flags used ... NOTE
 
