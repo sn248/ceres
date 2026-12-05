@@ -87,8 +87,15 @@ public:
         return true;
     }
 
-    bool failed() const { return static_cast<bool>(error_); }
+    bool failed() const { return r_error_ || static_cast<bool>(error_); }
+    // Re-raises, after Solve() has returned, an error caught in an R call. An R
+    // error is re-signalled by Rcpp::stop() with its own message, which throws a
+    // C++ exception that unwinds cleanly. Capturing the message here, rather than
+    // storing R's longjmp and resuming it across Ceres' frames once the solve has
+    // returned, is what some toolchains (e.g. a recent clang) get wrong: the
+    // resumed jump surfaces as "c++ exception (unknown reason)".
     void rethrow_if_failed() const {
+        if (r_error_) Rcpp::stop("%s", error_message_);
         if (error_) std::rethrow_exception(error_);
     }
 
@@ -104,12 +111,29 @@ private:
         return Rcpp::NumericVector(par, par + num_parameters());
     }
 
+    // ceres_nls() wraps fn and jac in tryCatch() so that an R error comes back
+    // as a condition object, a normal return value, instead of a longjmp that
+    // would have to cross Ceres' stack frames. The message is kept and re-raised
+    // by rethrow_if_failed() once Solve() has returned.
+    void record_r_error(const Rcpp::RObject& condition) {
+        r_error_ = true;
+        Rcpp::List cond(condition);
+        error_message_ = cond.containsElementNamed("message")
+                             ? Rcpp::as<std::string>(cond["message"])
+                             : "the R function signalled an error";
+    }
+
     bool call_fn(const double* par, double* out) {
         try {
             ++fn_calls_;
-            // ceres_nls() wraps fn so that it returns a double vector of length m
-            Rcpp::NumericVector value = fn_(as_r_vector(par));
-            std::copy(value.begin(), value.end(), out);
+            // fn returns a double vector of length m, or a condition on an error
+            Rcpp::RObject value = fn_(as_r_vector(par));
+            if (value.inherits("condition")) {
+                record_r_error(value);
+                return false;
+            }
+            Rcpp::NumericVector r(value);
+            std::copy(r.begin(), r.end(), out);
         } catch (...) {
             error_ = std::current_exception();
             return false;
@@ -121,9 +145,14 @@ private:
         try {
             ++jac_calls_;
             Rcpp::Function jac(jac_);
-            // ceres_nls() wraps jac so that it returns a double m x p matrix
-            Rcpp::NumericVector value = jac(as_r_vector(par));
-            std::copy(value.begin(), value.end(), j_.begin());
+            // jac returns a double m x p matrix, or a condition on an error
+            Rcpp::RObject value = jac(as_r_vector(par));
+            if (value.inherits("condition")) {
+                record_r_error(value);
+                return false;
+            }
+            Rcpp::NumericVector j(value);
+            std::copy(j.begin(), j.end(), j_.begin());
         } catch (...) {
             error_ = std::current_exception();
             return false;
@@ -202,6 +231,8 @@ private:
     std::vector<double> work_minus_;
 
     std::exception_ptr error_;
+    bool r_error_ = false;
+    std::string error_message_;
     int fn_calls_ = 0;
     int jac_calls_ = 0;
 };

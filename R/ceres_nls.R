@@ -81,22 +81,26 @@ ceres_nls <- function(fn, par, ..., jac = NULL, lower = -Inf, upper = Inf,
     if (m < p) stop("'fn' returned ", m, " residuals for ", p, " parameters; need at least ", p)
     residual_names <- names(r0)
 
-    fn_checked <- function(x) {
+    ## An R error raised while the C++ solver is on the stack is caught here and
+    ## returned as a condition object, which ceres_nls_solve() reports after the
+    ## solve. Letting it propagate as a normal R error would longjmp through
+    ## Ceres' C++ frames, which the solver turns into an opaque C++ exception.
+    fn_checked <- function(x) tryCatch({
         r <- fn(with_names(x), ...)
         if (!is.numeric(r) || length(r) != m) {
             stop("'fn' must always return ", m, " residuals; it returned ", length(r),
                  call. = FALSE)
         }
         as.double(r)
-    }
-    jac_checked <- if (!is.null(jac)) function(x) {
+    }, error = function(e) e)
+    jac_checked <- if (!is.null(jac)) function(x) tryCatch({
         J <- jac(with_names(x), ...)
         if (!is.numeric(J) || !is.matrix(J) || nrow(J) != m || ncol(J) != p) {
             stop("'jac' must return a numeric ", m, " x ", p, " matrix", call. = FALSE)
         }
         storage.mode(J) <- "double"
         J
-    }
+    }, error = function(e) e)
 
     ## lower == upper fixes a parameter, so it is not an estimate
     fixed <- lower == upper

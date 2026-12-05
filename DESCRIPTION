@@ -1,8 +1,8 @@
 Package: ceres
 Type: Package
 Title: An Interface to 'Ceres Solver' for Non-Linear Least Squares and Optimization
-Version: 0.1.0
-Date: 2026-11-06
+Version: 0.1.1
+Date: 2026-12-05
 Authors@R: c(
     person("Satyaprakash", "Nayak", role = c("aut", "cre"),
            email = "satyaprakash.nayak@gmail.com"),
