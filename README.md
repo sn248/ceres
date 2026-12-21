@@ -3,11 +3,17 @@
 `ceres` is an `R` package. `ceres` is an interface to the [Ceres Solver](https://github.com/ceres-solver/ceres-solver), an open source `C++` library for modeling and solving large, non-linear, least squares optimization problems by Google. Ceres solver has been used in production at Google since 2010.
 
 ## Installing `ceres`
-`ceres` package is not on `CRAN` yet. It can be installed in `R` from github using the following command in the `R` console.
+It can be installed in `R` from github using the following command in the `R` console.
 
 ```R
 devtools::install_github('sn248/ceres')
 ```
+or from CRAN as
+
+```R
+install.packages('ceres')
+```
+
 
 ## Fitting a model from `R`
 `ceres_nls()` solves non-linear least squares problems with the residuals written as an `R` function, with optional bounds and robust loss functions. No `C++` is needed.
